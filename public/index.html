@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mampir Kasblank - QR Order & Pay</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #faf7f5;
+      color: #1c1917;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="pb-28">
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-30 bg-stone-900 text-white shadow-md">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-stone-950 font-extrabold flex items-center justify-center text-lg shadow">
+          MK
+        </div>
+        <div>
+          <h1 class="font-extrabold text-base tracking-tight leading-none">
+            mampir <span class="text-amber-400 font-semibold">kasblank</span>
+          </h1>
+          <p class="text-[11px] text-stone-300 mt-1 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+            Open Everyday • 10.00 - 22.00
+          </p>
+        </div>
+      </div>
+
+      <button onclick="toggleMode()" id="modeToggleBtn"
+        class="text-xs bg-stone-800 hover:bg-stone-700 border border-stone-700 px-3 py-1.5 rounded-lg font-semibold text-amber-300 flex items-center gap-1.5 transition">
+        <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+        <span>Mode Kasir</span>
+      </button>
+    </div>
+
+    <!-- TABLE BANNER -->
+    <div id="tableBanner" class="bg-amber-500/15 border-t border-stone-800">
+      <div class="max-w-lg mx-auto px-4 py-2 flex items-center justify-between text-xs">
+        <div class="flex items-center gap-2 text-amber-300 font-semibold">
+          <i data-lucide="qr-code" class="w-4 h-4"></i>
+          <span id="tableLabelText">Meja 01 • Pesan & Bayar QRIS</span>
+        </div>
+        <button onclick="openTableSelector()" id="changeTableBtn" class="text-stone-300 underline hover:text-white">
+          Ganti Meja
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== CUSTOMER VIEW ==================== -->
+  <main id="customerView" class="max-w-lg mx-auto px-4 pt-4">
+    <div class="relative mb-4">
+      <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+      <input type="text" id="searchInput" oninput="renderMenu()"
+        placeholder="Cari kopi, indomie, dimsum, cireng..."
+        class="w-full bg-white border border-stone-200 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:border-amber-500 shadow-2xs" />
+    </div>
+
+    <div id="categoryTabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-2"></div>
+    <div id="menuContainer" class="space-y-6"></div>
+
+    <!-- Floating Cart Bar -->
+    <div id="floatingCart" class="fixed bottom-4 left-0 right-0 z-30 px-4 hidden">
+      <div class="max-w-lg mx-auto">
+        <button onclick="openCartModal()"
+          class="w-full bg-stone-900 hover:bg-stone-800 text-white rounded-2xl p-3.5 shadow-xl flex items-center justify-between border border-stone-700 transition active:scale-[0.99]">
+          <div class="flex items-center gap-3">
+            <div class="bg-amber-500 text-stone-950 font-extrabold w-9 h-9 rounded-xl flex items-center justify-center text-sm" id="cartBadgeCount">
+              0
+            </div>
+            <div class="text-left">
+              <p class="text-xs text-stone-300">Total Pesanan (<span id="cartTableMini">Meja 01</span>)</p>
+              <p class="font-bold text-base text-amber-400" id="cartTotalBar">Rp0</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 bg-amber-500 text-stone-950 font-bold text-sm px-4 py-2 rounded-xl">
+            <span>Checkout</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </div>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== CASHIER VIEW ==================== -->
+  <section id="cashierView" class="max-w-2xl mx-auto px-4 pt-5 hidden">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="text-lg font-extrabold text-stone-900">Panel Kasir & Dapur</h2>
+          <span id="backendStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+            Backend Server Aktif
+          </span>
+        </div>
+        <p class="text-xs text-stone-500">Semua pesanan dari HP pelanggan masuk ke server & tampil di sini</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="toggleVoiceAlert()" id="voiceToggleBtn"
+          class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+          <span>Suara: ON (Tes)</span>
+        </button>
+        <button onclick="openQrGeneratorModal()"
+          class="bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs">
+          <i data-lucide="qr-code" class="w-4 h-4"></i>
+          <span>QR Meja</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-3 mb-5">
+      <div class="bg-white p-3.5 rounded-2xl border border-stone-200 shadow-2xs">
+        <p class="text-[11px] text-stone-500 font-medium">Pesanan Aktif</p>
+        <p class="text-xl font-extrabold text-stone-900 mt-0.5" id="statActiveOrders">0</p>
+      </div>
+      <div class="bg-white p-3.5 rounded-2xl border border-stone-200 shadow-2xs">
+        <p class="text-[11px] text-stone-500 font-medium">Terverifikasi</p>
+        <p class="text-xl font-extrabold text-emerald-600 mt-0.5" id="statPaidOrders">0</p>
+      </div>
+      <div class="bg-white p-3.5 rounded-2xl border border-stone-200 shadow-2xs">
+        <p class="text-[11px] text-stone-500 font-medium">Total Transaksi</p>
+        <p class="text-base sm:text-lg font-extrabold text-amber-600 mt-0.5" id="statRevenue">Rp0</p>
+      </div>
+    </div>
+
+    <div class="flex gap-2 border-b border-stone-200 pb-2 mb-4">
+      <button onclick="switchCashierTab('orders')" id="tabOrdersBtn"
+        class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-stone-900 text-white">
+        Daftar Pesanan Masuk
+      </button>
+      <button onclick="switchCashierTab('stock')" id="tabStockBtn"
+        class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-stone-200 text-stone-700">
+        Kelola Stok Menu
+      </button>
+    </div>
+
+    <div id="cashierOrdersList" class="space-y-3"></div>
+    <div id="cashierStockList" class="space-y-2 hidden"></div>
+  </section>
+
+  <!-- ==================== MODAL: ITEM CUSTOMIZATION ==================== -->
+  <div id="customModal" class="fixed inset-0 z-50 bg-black/60 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-start mb-3">
+        <div>
+          <span id="modalItemCat" class="text-[11px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full"></span>
+          <h3 id="modalItemName" class="text-lg font-extrabold text-stone-900 mt-1"></h3>
+          <p id="modalItemDesc" class="text-xs text-stone-500 mt-0.5"></p>
+        </div>
+        <button onclick="closeModal('customModal')" class="p-1.5 rounded-full bg-stone-100 hover:bg-stone-200">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p id="modalItemPrice" class="text-base font-extrabold text-amber-600 mb-4"></p>
+      <div id="modalOptionsArea" class="space-y-4 mb-4"></div>
+
+      <div class="mb-5">
+        <label class="block text-xs font-bold text-stone-700 mb-1.5">Catatan Tambahan (Opsional)</label>
+        <input type="text" id="modalItemNote" placeholder="Contoh: Es sedikit, telur setengah matang..."
+          class="w-full border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-amber-500" />
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="flex items-center border border-stone-200 rounded-xl bg-stone-50 px-2 py-1.5">
+          <button onclick="changeModalQty(-1)" class="w-8 h-8 rounded-lg bg-white shadow-2xs font-bold text-stone-700">-</button>
+          <span id="modalQtyValue" class="w-9 text-center font-bold text-sm">1</span>
+          <button onclick="changeModalQty(1)" class="w-8 h-8 rounded-lg bg-white shadow-2xs font-bold text-stone-700">+</button>
+        </div>
+        <button onclick="confirmAddToCart()"
+          class="flex-1 bg-stone-900 hover:bg-stone-800 text-white font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-between transition">
+          <span>Tambah Pesanan</span>
+          <span id="modalSubtotalBtn" class="text-amber-400">Rp0</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CART & CHECKOUT ==================== -->
+  <div id="cartModal" class="fixed inset-0 z-50 bg-black/60 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center pb-3 border-b border-stone-100">
+        <div>
+          <h3 class="text-lg font-extrabold text-stone-900">Ringkasan Pesanan</h3>
+          <p class="text-xs text-stone-500" id="checkoutTableDisplay">Meja 01</p>
+        </div>
+        <button onclick="closeModal('cartModal')" class="p-1.5 rounded-full bg-stone-100 hover:bg-stone-200">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="mt-3 mb-3">
+        <label class="block text-xs font-bold text-stone-700 mb-1">Nama Pemesan</label>
+        <input type="text" id="customerNameInput" placeholder="Masukkan nama kamu"
+          class="w-full border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-amber-500" />
+      </div>
+
+      <div id="cartItemsContainer" class="divide-y divide-stone-100 max-h-52 overflow-y-auto mb-4"></div>
+
+      <div id="upsellBox" class="bg-amber-50 border border-amber-200/80 rounded-2xl p-3 mb-4 hidden">
+        <p class="text-xs font-bold text-amber-900 mb-2 flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-600"></i>
+          <span>Sekalian camilan pendampingnya?</span>
+        </p>
+        <div id="upsellItems" class="flex gap-2 overflow-x-auto no-scrollbar"></div>
+      </div>
+
+      <div class="mb-4">
+        <p class="text-xs font-bold text-stone-700 mb-2">Metode Pembayaran</p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <label class="cursor-pointer">
+            <input type="radio" name="payMethod" value="QRIS" checked class="peer sr-only" />
+            <div class="border-2 border-stone-200 peer-checked:border-amber-500 peer-checked:bg-amber-50/60 rounded-xl p-3 transition">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-xs text-stone-900">QRIS GoPay</span>
+                <span class="text-[10px] font-bold bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded">NMID</span>
+              </div>
+              <p class="text-[11px] text-stone-500 mt-1">Scan QRIS Mampir Kasblank</p>
+            </div>
+          </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="payMethod" value="KASIR" class="peer sr-only" />
+            <div class="border-2 border-stone-200 peer-checked:border-amber-500 peer-checked:bg-amber-50/60 rounded-xl p-3 transition">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-xs text-stone-900">Bayar di Kasir</span>
+                <span class="text-[10px] font-bold bg-stone-200 text-stone-700 px-1.5 py-0.5 rounded">Tunai</span>
+              </div>
+              <p class="text-[11px] text-stone-500 mt-1">Bayar langsung ke kasir</p>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div class="bg-stone-50 rounded-2xl p-3.5 space-y-1.5 text-xs mb-4">
+        <div class="flex justify-between font-extrabold text-base text-stone-900">
+          <span>Total Bayar</span>
+          <span id="summaryGrandTotal" class="text-amber-600">Rp0</span>
+        </div>
+      </div>
+
+      <button onclick="processCheckout()"
+        class="w-full bg-amber-500 hover:bg-amber-600 text-stone-950 font-extrabold py-3.5 rounded-xl text-sm shadow-md transition">
+        Lanjut Pembayaran
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: QRIS GOPAY MERCHANT PAYMENT ==================== -->
+  <div id="qrisModal" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl my-auto">
+      <div class="bg-sky-500 text-white px-5 py-3 flex items-center justify-between">
+        <span class="font-extrabold text-sm tracking-tight">gopay merchant</span>
+        <span id="qrisOrderMeta" class="text-[11px] font-bold bg-white/20 px-2.5 py-0.5 rounded-full">#MK-101 • Meja 01</span>
+      </div>
+
+      <div class="p-5 text-center">
+        <div class="flex items-center justify-between text-xs font-extrabold text-stone-800 border-b border-stone-200 pb-2 mb-3">
+          <span>QRIS • QR Code Standar Pembayaran Nasional</span>
+          <span class="text-rose-700 font-black">GPN</span>
+        </div>
+
+        <p class="font-extrabold text-base text-stone-900">MAMPIR KASBLANK</p>
+        <p class="text-[11px] font-semibold text-stone-500 mt-0.5">NMID: ID1026652540075</p>
+        <span class="inline-block text-[10px] font-bold bg-stone-100 text-stone-700 px-2.5 py-0.5 rounded-md mt-1">A01</span>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 my-3">
+          <p class="text-[11px] text-amber-800 font-semibold">Nominal yang harus dibayarkan:</p>
+          <p id="qrisAmountDisplay" class="text-2xl font-extrabold text-stone-900 mt-0.5">Rp0</p>
+        </div>
+
+        <div class="inline-flex flex-col items-center p-3 bg-white border-2 border-stone-200 rounded-2xl mb-2">
+          <img
+            id="qrisStaticImage"
+            src="qris-ruko.png"
+            alt="QRIS Mampir Kasblank"
+            onerror="this.classList.add('hidden'); document.getElementById('paymentQrBox').classList.remove('hidden');"
+            class="w-44 h-44 object-contain rounded-xl"
+          />
+          <div id="paymentQrBox" class="hidden"></div>
+        </div>
+        <p class="text-[10px] text-stone-400 mb-3">Dicetak oleh: 93600914 • Terima pembayaran QRIS dari mana saja</p>
+
+        <p class="text-[11px] text-stone-600 leading-relaxed mb-4">
+          Scan QRIS menggunakan <b>GoPay</b>, <b>BCA</b>, <b>Mandiri</b>, <b>BNI</b>, <b>BRI</b>, atau aplikasi bank/e-wallet lain, lalu masukkan nominal di atas.
+        </p>
+
+        <button onclick="confirmPaymentSuccess()"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-1.5">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>Saya Sudah Bayar & Kirim Bukti ke WA</span>
+        </button>
+        <button onclick="closeModal('qrisModal')" class="mt-2.5 text-xs text-stone-400 hover:text-stone-600">
+          Kembali ke Keranjang
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SEND PROOF TO WA ==================== -->
+  <div id="waProofModal" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl text-center">
+      <div class="w-11 h-11 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-2">
+        <i data-lucide="message-circle" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-extrabold text-stone-900">Pesanan Terkirim</h3>
+      <p class="text-xs text-stone-500 mt-1 mb-4" id="waProofSubtitle">
+        Kirim bukti pesanan ke WhatsApp kasir Mampir Kasblank.
+      </p>
+
+      <div class="bg-stone-50 rounded-2xl p-3 text-xs space-y-1.5 text-left mb-4">
+        <div class="flex justify-between"><span class="text-stone-500">Order</span><span class="font-bold" id="waOrderId">-</span></div>
+        <div class="flex justify-between"><span class="text-stone-500">Meja / Nama</span><span class="font-bold" id="waTableCustomer">-</span></div>
+        <div class="flex justify-between"><span class="text-stone-500">Total</span><span class="font-extrabold text-amber-600" id="waOrderTotal">Rp0</span></div>
+      </div>
+
+      <div class="space-y-2">
+        <button onclick="sendOrderToWhatsApp()"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          <span>Kirim Bukti Pesanan ke WA Kasir</span>
+        </button>
+        <button onclick="closeModal('waProofModal')"
+          class="w-full bg-stone-900 hover:bg-stone-800 text-white font-bold py-2.5 rounded-xl text-xs">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: TABLE QR GENERATOR ==================== -->
+  <div id="qrGenModal" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl text-center">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-extrabold text-base text-stone-900">Generator QR Meja</h3>
+        <button onclick="closeModal('qrGenModal')" class="p-1.5 rounded-full bg-stone-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <select id="qrTableSelect" onchange="generateTableQrPreview()"
+        class="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm font-semibold mb-4">
+        <option value="01">Meja 01</option>
+        <option value="02">Meja 02</option>
+        <option value="03">Meja 03</option>
+        <option value="04">Meja 04</option>
+        <option value="05">Meja 05</option>
+        <option value="06">Meja 06</option>
+        <option value="07">Meja 07</option>
+        <option value="08">Meja 08</option>
+        <option value="09">Meja 09</option>
+        <option value="10">Meja 10</option>
+        <option value="11">Meja 11</option>
+        <option value="12">Meja 12</option>
+      </select>
+
+      <div class="bg-stone-900 text-white rounded-2xl p-4 mb-4">
+        <p class="text-xs text-amber-400 font-bold tracking-wider uppercase">MAMPIR KASBLANK</p>
+        <p id="qrStickerTitle" class="text-xl font-extrabold mt-0.5 mb-3">MEJA 01</p>
+        <div class="bg-white p-3 rounded-xl inline-block" id="tableQrCanvas"></div>
+        <p class="text-[11px] text-stone-300 mt-3">Scan untuk pesan & bayar QRIS</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="downloadTableQr()"
+          class="bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Unduh PNG</span>
+        </button>
+        <button onclick="simulateScanSelectedTable()"
+          class="bg-stone-900 hover:bg-stone-800 text-white font-bold py-2.5 rounded-xl text-xs">
+          Tes Scan Meja Ini
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SELECT TABLE ==================== -->
+  <div id="tableSelectModal" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl">
+      <h3 class="font-extrabold text-base text-stone-900 mb-1">Pilih Nomor Meja</h3>
+      <p class="text-xs text-stone-500 mb-3">Sesuaikan dengan nomor meja kamu</p>
+      <div class="grid grid-cols-4 gap-2 mb-4" id="tableGridButtons"></div>
+      <button onclick="closeModal('tableSelectModal')" class="w-full py-2 text-xs font-bold text-stone-500">Tutup</button>
+    </div>
+  </div>
+
+  <script>
+    // ==================== KONFIGURASI KASIR & BACKEND API ====================
+    const CASHIER_WHATSAPP = '6285697231203';
+    const CASHIER_PIN = '01122026';
+    // Kosongkan ('') saat berjalan di http://localhost:3000 (server lokal).
+    // Isi dengan URL backend cloud (contoh: 'https://mampir-kasblank-api.onrender.com') jika sudah di-deploy online.
+    const API_BASE = '';
+
+    const MERCHANT_QRIS = {
+      merchantName: 'MAMPIR KASBLANK',
+      nmid: 'ID1026652540075',
+      printedBy: '93600914',
+      terminal: 'A01'
+    };
+
+    const INITIAL_MENU = [
+      { id: 'sc1', category: 'Signature Coffee', name: 'Butterscotch Salted Latte', price: 22000, desc: 'Espresso signature dengan sirup butterscotch gurih dan susu creamy.', customType: 'drink', available: true },
+      { id: 'sc2', category: 'Signature Coffee', name: 'Salted Caramel Latte', price: 20000, desc: 'Perpaduan kopi susu lembut dengan saus karamel asin khas.', customType: 'drink', available: true },
+      { id: 'sc3', category: 'Signature Coffee', name: 'Butter Cream Latte', price: 21000, desc: 'Kopi susu dengan lapisan butter cream lembut di atasnya.', customType: 'drink', available: true },
+      { id: 'sc4', category: 'Signature Coffee', name: 'Kopi Susu Gula Aren', price: 20000, desc: 'Kopi susu favorit dengan manis legit gula aren asli.', customType: 'drink', available: true },
+      { id: 'sc5', category: 'Signature Coffee', name: 'Americano', price: 16000, desc: 'Espresso hitam murni yang menyegarkan.', customType: 'drink', available: true },
+
+      { id: 'cc1', category: 'Classic Coffee', name: 'Indocafe Coffeemix', price: 6000, desc: 'Kopi instan klasik favorit nongkrong.', customType: 'drink', available: true },
+      { id: 'cc2', category: 'Classic Coffee', name: 'Kopi Luwak', price: 7000, desc: 'Kopi luwak white koffie nikmat.', customType: 'drink', available: true },
+      { id: 'cc3', category: 'Classic Coffee', name: 'Good Day Cappucino', price: 8000, desc: 'Cappucino dengan taburan choco granule.', customType: 'drink', available: true },
+      { id: 'cc4', category: 'Classic Coffee', name: 'Good Day Freeze', price: 8000, desc: 'Kopi dingin menyegarkan.', customType: 'drink', available: true },
+      { id: 'cc5', category: 'Classic Coffee', name: 'Kopi Kapal Api', price: 6000, desc: 'Kopi hitam tubruk mantap.', customType: 'drink', available: true },
+      { id: 'cc6', category: 'Classic Coffee', name: 'ABC Kopi Susu', price: 6000, desc: 'Kopi hitam berpadu susu manis pas.', customType: 'drink', available: true },
+
+      { id: 't1', category: 'Tea', name: 'Ice Tea', price: 5000, desc: 'Es teh manis segar pelepas dahaga.', customType: 'tea', available: true },
+      { id: 't2', category: 'Tea', name: 'Matcha Latte', price: 20000, desc: 'Teh hijau matcha Jepang creamy berpadu susu segar.', customType: 'drink', available: true },
+
+      { id: 's1', category: 'Sides', name: 'French Fries', price: 13000, desc: 'Kentang goreng renyah disajikan hangat dengan saus.', customType: 'side', available: true },
+      { id: 's2', category: 'Sides', name: 'Dimsum', price: 20000, desc: 'Dimsum ayam lembut lengkap dengan saus sambal.', customType: 'side', available: true },
+      { id: 's3', category: 'Sides', name: 'Cireng Crispy', price: 15000, desc: 'Cireng renyah di luar kenyal di dalam dengan bumbu rujak.', customType: 'side', available: true },
+
+      { id: 'f1', category: 'Food', name: 'Indomie Goreng Biasa', price: 12000, desc: 'Indomie goreng klasik lengkap dengan bawang goreng.', customType: 'food', available: true },
+      { id: 'f2', category: 'Food', name: 'Indomie Goreng Keju', price: 15000, desc: 'Indomie goreng dengan taburan keju parut melimpah.', customType: 'food', available: true },
+      { id: 'f3', category: 'Food', name: 'Indomie Goreng Telur Sambal Matah', price: 18000, desc: 'Indomie goreng, telur, dan siraman sambal matah segar.', customType: 'food', available: true },
+      { id: 'f4', category: 'Food', name: 'Indomie Goreng Spesial', price: 20000, desc: 'Lengkap dengan telur, kornet, dan keju.', customType: 'food', available: true },
+      { id: 'f5', category: 'Food', name: 'Indomie Rebus Biasa', price: 12000, desc: 'Indomie kuah hangat pas untuk malam hari.', customType: 'food', available: true },
+      { id: 'f6', category: 'Food', name: 'Indomie Rebus Keju', price: 15000, desc: 'Indomie rebus gurih dengan topping keju.', customType: 'food', available: true },
+      { id: 'f7', category: 'Food', name: 'Indomie Rebus Sambal Matah', price: 18000, desc: 'Indomie kuah pedas segar dengan sambal matah.', customType: 'food', available: true },
+      { id: 'f8', category: 'Food', name: 'Indomie Rebus Spesial', price: 20000, desc: 'Indomie kuah spesial lengkap dengan telur, kornet, dan keju.', customType: 'food', available: true },
+    ];
+
+    let menuItems = [...INITIAL_MENU];
+    let orders = [];
+    let voiceAlertEnabled = JSON.parse(localStorage.getItem('mk_voice_enabled') ?? 'true');
+    let cart = [];
+    let selectedCategory = 'Semua';
+    let currentTable = '01';
+    let isTableLockedByQr = false;
+    let currentCustomItem = null;
+    let currentModalQty = 1;
+    let pendingOrder = null;
+    let lastCompletedOrder = null;
+    let isCashierMode = false;
+    let knownOrderIds = new Set();
+    let isFirstOrdersFetch = true;
+    let pollTimer = null;
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      detectTableFromUrl();
+      renderCategories();
+      renderMenu();
+      renderTableGrid();
+      updateVoiceButtonUI();
+      await syncMenuFromBackend();
+      await syncOrdersFromBackend();
+      startCashierPolling();
+      lucide.createIcons();
+    });
+
+    // ==================== KOMUNIKASI BACKEND API ====================
+    function setBackendBadge(connected) {
+      const badge = document.getElementById('backendStatusBadge');
+      if (!badge) return;
+      if (connected) {
+        badge.textContent = 'Backend Server Aktif';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+      } else {
+        badge.textContent = 'Backend Terputus';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
+      }
+    }
+
+    async function syncMenuFromBackend() {
+      try {
+        const res = await fetch(`${API_BASE}/api/menu`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          menuItems = data;
+          renderCategories();
+          renderMenu();
+          if (isCashierMode) renderStockManager();
+        }
+        setBackendBadge(true);
+      } catch (err) {
+        console.warn('Gagal mengambil menu dari backend:', err);
+        setBackendBadge(false);
+      }
+    }
+
+    async function syncOrdersFromBackend() {
+      try {
+        const res = await fetch(`${API_BASE}/api/orders`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const serverOrders = await res.json();
+        if (!Array.isArray(serverOrders)) return;
+
+        if (!isFirstOrdersFetch && isCashierMode) {
+          const newOrders = serverOrders.filter((o) => !knownOrderIds.has(o.id));
+          if (newOrders.length > 0) {
+            speakPaymentNotification(newOrders[0], 'Pesanan baru masuk');
+          }
+        }
+
+        orders = serverOrders;
+        knownOrderIds = new Set(serverOrders.map((o) => o.id));
+        isFirstOrdersFetch = false;
+        setBackendBadge(true);
+        updateCashierDashboard();
+      } catch (err) {
+        console.warn('Gagal mengambil pesanan dari backend:', err);
+        setBackendBadge(false);
+      }
+    }
+
+    function startCashierPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(() => {
+        if (isCashierMode) {
+          syncOrdersFromBackend();
+        }
+      }, 2000);
+    }
+
+    // ==================== NOTIFIKASI SUARA ====================
+    function playChimeSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        [880, 1174.66].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.16);
+          gain.gain.setValueAtTime(0.001, now + i * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.16 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.16 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.16);
+          osc.stop(now + i * 0.16 + 0.5);
+        });
+      } catch (err) {
+        console.warn('Chime audio gagal diputar:', err);
+      }
+    }
+
+    function speakPaymentNotification(order, prefix = 'Pembayaran diterima') {
+      if (!voiceAlertEnabled) return;
+      playChimeSound();
+
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+
+      const mejaNum = String(order.table || '').replace(/^0+/, '') || order.table;
+      const nominal = 'Rp' + Number(order.total || 0).toLocaleString('id-ID');
+      const metode = order.method === 'QRIS' ? 'via QRIS' : 'di kasir';
+      const text = `${prefix} ${metode} untuk Meja ${mejaNum}, atas nama ${order.customer}, sebesar ${nominal}.`;
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'id-ID';
+      utterance.rate = 0.98;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+
+      const voices = window.speechSynthesis.getVoices();
+      const idVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('id'));
+      if (idVoice) utterance.voice = idVoice;
+
+      setTimeout(() => {
+        window.speechSynthesis.speak(utterance);
+      }, 280);
+    }
+
+    function toggleVoiceAlert() {
+      voiceAlertEnabled = !voiceAlertEnabled;
+      localStorage.setItem('mk_voice_enabled', JSON.stringify(voiceAlertEnabled));
+      updateVoiceButtonUI();
+
+      if (voiceAlertEnabled) {
+        speakPaymentNotification({
+          table: '01',
+          customer: 'Uji Coba',
+          total: 20000,
+          method: 'QRIS'
+        }, 'Notifikasi suara aktif. Contoh pembayaran');
+      }
+    }
+
+    function updateVoiceButtonUI() {
+      const btn = document.getElementById('voiceToggleBtn');
+      if (!btn) return;
+      btn.innerHTML = voiceAlertEnabled
+        ? `<i data-lucide="volume-2" class="w-4 h-4"></i><span>Suara: ON (Tes)</span>`
+        : `<i data-lucide="volume-x" class="w-4 h-4"></i><span>Suara: OFF</span>`;
+      btn.className = voiceAlertEnabled
+        ? 'bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs'
+        : 'bg-stone-200 hover:bg-stone-300 text-stone-700 font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    // ==================== MEJA & MENU ====================
+    function detectTableFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const mejaParam = params.get('meja') || params.get('table');
+      if (mejaParam) {
+        currentTable = mejaParam.padStart(2, '0');
+        isTableLockedByQr = true;
+        document.getElementById('changeTableBtn').classList.add('hidden');
+        document.getElementById('modeToggleBtn').classList.add('hidden');
+        document.getElementById('tableLabelText').textContent = `Meja ${currentTable} (Terkunci via QR)`;
+      } else {
+        updateTableDisplay();
+      }
+    }
+
+    function updateTableDisplay() {
+      document.getElementById('tableLabelText').textContent = `Meja ${currentTable} • Pesan & Bayar QRIS`;
+      document.getElementById('cartTableMini').textContent = `Meja ${currentTable}`;
+      document.getElementById('checkoutTableDisplay').textContent = `Pesanan untuk Meja ${currentTable}`;
+    }
+
+    function formatRupiah(num) {
+      return 'Rp' + Number(num).toLocaleString('id-ID');
+    }
+
+    function renderCategories() {
+      const categories = ['Semua', ...new Set(menuItems.map((m) => m.category))];
+      document.getElementById('categoryTabs').innerHTML = categories.map((cat) => {
+        const active = selectedCategory === cat;
+        return `
+          <button onclick="selectCategory('${cat}')"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+              active ? 'bg-stone-900 text-amber-400' : 'bg-white text-stone-600 border border-stone-200'
+            }">${cat}</button>`;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      renderMenu();
+    }
+
+    function renderMenu() {
+      const query = document.getElementById('searchInput').value.toLowerCase().trim();
+      const container = document.getElementById('menuContainer');
+
+      const filtered = menuItems.filter((item) => {
+        const matchCat = selectedCategory === 'Semua' || item.category === selectedCategory;
+        const matchQuery = item.name.toLowerCase().includes(query) || item.desc.toLowerCase().includes(query);
+        return matchCat && matchQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-10 bg-white rounded-2xl border border-stone-200 text-xs text-stone-500">Menu tidak ditemukan.</div>`;
+        return;
+      }
+
+      const grouped = {};
+      filtered.forEach((item) => {
+        if (!grouped[item.category]) grouped[item.category] = [];
+        grouped[item.category].push(item);
+      });
+
+      container.innerHTML = Object.entries(grouped).map(([cat, items]) => `
+        <div>
+          <h2 class="font-extrabold text-sm uppercase tracking-wider text-stone-800 mb-2.5">${cat}</h2>
+          <div class="space-y-2.5">
+            ${items.map((item) => `
+              <div onclick="${item.available ? `openCustomModal('${item.id}')` : ''}"
+                class="bg-white rounded-2xl p-3.5 border border-stone-200/80 flex items-center justify-between gap-3 transition ${
+                  item.available ? 'cursor-pointer hover:border-amber-400 active:scale-[0.99]' : 'opacity-55 cursor-not-allowed'
+                }">
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2">
+                    <h3 class="font-bold text-sm text-stone-900 truncate">${item.name}</h3>
+                    ${!item.available ? '<span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-md">Habis</span>' : ''}
+                  </div>
+                  <p class="text-xs text-stone-500 line-clamp-2 mt-0.5">${item.desc}</p>
+                  <p class="font-extrabold text-sm text-amber-600 mt-1.5">${formatRupiah(item.price)}</p>
+                </div>
+                <button ${!item.available ? 'disabled' : ''}
+                  class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 font-bold text-lg ${
+                    item.available ? 'bg-amber-500 text-stone-950' : 'bg-stone-200 text-stone-400'
+                  }">+</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== KUSTOMISASI & KERANJANG ====================
+    function openCustomModal(itemId) {
+      currentCustomItem = menuItems.find((m) => m.id === itemId);
+      if (!currentCustomItem) return;
+      currentModalQty = 1;
+
+      document.getElementById('modalItemCat').textContent = currentCustomItem.category;
+      document.getElementById('modalItemName').textContent = currentCustomItem.name;
+      document.getElementById('modalItemDesc').textContent = currentCustomItem.desc;
+      document.getElementById('modalItemPrice').textContent = formatRupiah(currentCustomItem.price);
+      document.getElementById('modalItemNote').value = '';
+      document.getElementById('modalQtyValue').textContent = '1';
+
+      const optArea = document.getElementById('modalOptionsArea');
+      if (currentCustomItem.customType === 'drink') {
+        optArea.innerHTML = `
+          <div>
+            <p class="text-xs font-bold text-stone-700 mb-1.5">Penyajian</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="cursor-pointer"><input type="radio" name="optTemp" value="Ice" checked class="peer sr-only"><div class="text-center py-2 text-xs font-bold border rounded-xl peer-checked:bg-stone-900 peer-checked:text-amber-400">Ice</div></label>
+              <label class="cursor-pointer"><input type="radio" name="optTemp" value="Hot" class="peer sr-only"><div class="text-center py-2 text-xs font-bold border rounded-xl peer-checked:bg-stone-900 peer-checked:text-amber-400">Hot</div></label>
+            </div>
+          </div>
+          <div>
+            <p class="text-xs font-bold text-stone-700 mb-1.5">Level Gula</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="cursor-pointer"><input type="radio" name="optSugar" value="Normal Sugar" checked class="peer sr-only"><div class="text-center py-2 text-xs font-bold border rounded-xl peer-checked:bg-stone-900 peer-checked:text-amber-400">Normal Sugar</div></label>
+              <label class="cursor-pointer"><input type="radio" name="optSugar" value="Less Sugar" class="peer sr-only"><div class="text-center py-2 text-xs font-bold border rounded-xl peer-checked:bg-stone-900 peer-checked:text-amber-400">Less Sugar</div></label>
+            </div>
+          </div>`;
+      } else if (currentCustomItem.customType === 'tea') {
+        optArea.innerHTML = `
+          <div>
+            <p class="text-xs font-bold text-stone-700 mb-1.5">Level Gula</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="cursor-pointer"><input type="radio" name="optSugar" value="Manis Normal" checked class="peer sr-only"><div class="text-center py-2 text-xs font-bold border rounded-xl peer-checked:bg-stone-900 peer-checked:text-amber-400">Manis Normal</div></label>
+              <label class="cursor-pointer"><input type="radio" name="optSugar" value="Less Sweet" class="peer sr-only"><div class="text-center py-2 text-xs font-bold border rounded-xl peer-checked:bg-stone-900 peer-checked:text-amber-400">Less Sweet</div></label>
+            </div>
+          </div>`;
+      } else if (currentCustomItem.customType === 'food') {
+        optArea.innerHTML = `
+          <div>
+            <p class="text-xs font-bold text-stone-700 mb-1.5">Level Pedas</p>
+            <div class="grid grid-cols-3 gap-2">
+              <label class="cursor-pointer"><input type="radio" name="optSpicy" value="Tidak Pedas" checked class="peer sr-only"><div class="text-center py-2 text-xs font-bold border rounded-xl peer-checked:bg-stone-900 peer-checked:text-amber-400">Tidak Pedas</div></label>
+              <label class="cursor-pointer"><input type="radio" name="optSpicy" value="Sedang" class="peer sr-only"><div class="text-center py-2 text-xs font-bold border rounded-xl peer-checked:bg-stone-900 peer-checked:text-amber-400">Sedang</div></label>
+              <label class="cursor-pointer"><input type="radio" name="optSpicy" value="Pedas" class="peer sr-only"><div class="text-center py-2 text-xs font-bold border rounded-xl peer-checked:bg-stone-900 peer-checked:text-amber-400">Pedas</div></label>
+            </div>
+          </div>`;
+      } else {
+        optArea.innerHTML = '';
+      }
+
+      updateModalSubtotal();
+      showModal('customModal');
+    }
+
+    function changeModalQty(delta) {
+      currentModalQty = Math.max(1, currentModalQty + delta);
+      document.getElementById('modalQtyValue').textContent = currentModalQty;
+      updateModalSubtotal();
+    }
+
+    function updateModalSubtotal() {
+      if (!currentCustomItem) return;
+      document.getElementById('modalSubtotalBtn').textContent = formatRupiah(currentCustomItem.price * currentModalQty);
+    }
+
+    function confirmAddToCart() {
+      const temp = document.querySelector('input[name="optTemp"]:checked')?.value;
+      const sugar = document.querySelector('input[name="optSugar"]:checked')?.value;
+      const spicy = document.querySelector('input[name="optSpicy"]:checked')?.value;
+      const note = document.getElementById('modalItemNote').value.trim();
+      const variantText = [temp, sugar, spicy].filter(Boolean).join(' • ');
+
+      const idx = cart.findIndex((c) => c.id === currentCustomItem.id && c.variant === variantText && c.note === note);
+      if (idx > -1) {
+        cart[idx].qty += currentModalQty;
+      } else {
+        cart.push({
+          id: currentCustomItem.id,
+          name: currentCustomItem.name,
+          price: currentCustomItem.price,
+          category: currentCustomItem.category,
+          variant: variantText,
+          note: note,
+          qty: currentModalQty
+        });
+      }
+
+      closeModal('customModal');
+      updateFloatingCart();
+    }
+
+    function updateFloatingCart() {
+      const bar = document.getElementById('floatingCart');
+      if (cart.length === 0 || isCashierMode) {
+        bar.classList.add('hidden');
+        return;
+      }
+      document.getElementById('cartBadgeCount').textContent = cart.reduce((s, i) => s + i.qty, 0);
+      document.getElementById('cartTotalBar').textContent = formatRupiah(cart.reduce((s, i) => s + i.price * i.qty, 0));
+      bar.classList.remove('hidden');
+    }
+
+    function openCartModal() {
+      renderCartItems();
+      renderUpsellSides();
+      showModal('cartModal');
+    }
+
+    function renderCartItems() {
+      const container = document.getElementById('cartItemsContainer');
+      if (cart.length === 0) {
+        closeModal('cartModal');
+        updateFloatingCart();
+        return;
+      }
+      container.innerHTML = cart.map((item, idx) => `
+        <div class="py-3 flex items-center justify-between gap-3">
+          <div>
+            <p class="font-bold text-sm text-stone-900">${item.name}</p>
+            ${item.variant ? `<p class="text-[11px] text-stone-500">${item.variant}</p>` : ''}
+            ${item.note ? `<p class="text-[11px] text-amber-700 italic">"${item.note}"</p>` : ''}
+            <p class="text-xs font-extrabold text-amber-600 mt-1">${formatRupiah(item.price * item.qty)}</p>
+          </div>
+          <div class="flex items-center gap-2 bg-stone-100 rounded-xl p-1">
+            <button onclick="updateCartItemQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-white font-bold text-xs">-</button>
+            <span class="text-xs font-bold w-5 text-center">${item.qty}</span>
+            <button onclick="updateCartItemQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-white font-bold text-xs">+</button>
+          </div>
+        </div>
+      `).join('');
+      document.getElementById('summaryGrandTotal').textContent = formatRupiah(cart.reduce((s, i) => s + i.price * i.qty, 0));
+    }
+
+    function updateCartItemQty(idx, delta) {
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      renderCartItems();
+      renderUpsellSides();
+      updateFloatingCart();
+    }
+
+    function renderUpsellSides() {
+      const hasSides = cart.some((i) => i.category === 'Sides');
+      const box = document.getElementById('upsellBox');
+      if (hasSides) return box.classList.add('hidden');
+      const sides = menuItems.filter((m) => m.category === 'Sides' && m.available);
+      if (!sides.length) return;
+      box.classList.remove('hidden');
+      document.getElementById('upsellItems').innerHTML = sides.map((s) => `
+        <button onclick="quickAddSide('${s.id}')" class="bg-white border border-amber-200 rounded-xl px-3 py-2 text-left shrink-0">
+          <p class="text-xs font-bold text-stone-900">${s.name}</p>
+          <p class="text-[11px] font-extrabold text-amber-600">+ ${formatRupiah(s.price)}</p>
+        </button>
+      `).join('');
+    }
+
+    function quickAddSide(id) {
+      const item = menuItems.find((m) => m.id === id);
+      if (!item) return;
+      cart.push({ id: item.id, name: item.name, price: item.price, category: item.category, variant: '', note: '', qty: 1 });
+      renderCartItems();
+      renderUpsellSides();
+      updateFloatingCart();
+    }
+
+    // ==================== CHECKOUT & KIRIM BUKTI KE WA ====================
+    function processCheckout() {
+      const customerName = document.getElementById('customerNameInput').value.trim() || `Pelanggan Meja ${currentTable}`;
+      const method = document.querySelector('input[name="payMethod"]:checked').value;
+      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const orderId = 'MK-' + Math.floor(100 + Math.random() * 900);
+
+      pendingOrder = {
+        id: orderId,
+        table: currentTable,
+        customer: customerName,
+        items: [...cart],
+        total,
+        method,
+        status: method === 'QRIS' ? 'MENUNGGU_KONFIRMASI_QRIS' : 'BAYAR_DI_KASIR',
+        createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+      };
+
+      closeModal('cartModal');
+      if (method === 'QRIS') {
+        openQrisModal(pendingOrder);
+      } else {
+        finalizeOrder(pendingOrder);
+      }
+    }
+
+    function openQrisModal(order) {
+      document.getElementById('qrisAmountDisplay').textContent = formatRupiah(order.total);
+      document.getElementById('qrisOrderMeta').textContent = `#${order.id} • Meja ${order.table}`;
+
+      const imgEl = document.getElementById('qrisStaticImage');
+      const qrBox = document.getElementById('paymentQrBox');
+
+      if (imgEl && !imgEl.classList.contains('hidden')) {
+        showModal('qrisModal');
+        return;
+      }
+
+      qrBox.innerHTML = '';
+      const payload = `MERCHANT:${MERCHANT_QRIS.merchantName}|NMID:${MERCHANT_QRIS.nmid}|ORDER:${order.id}|TABLE:${order.table}|AMOUNT:${order.total}`;
+      new QRCode(qrBox, { text: payload, width: 165, height: 165 });
+
+      showModal('qrisModal');
+    }
+
+    function confirmPaymentSuccess() {
+      closeModal('qrisModal');
+      if (!pendingOrder) return;
+      finalizeOrder(pendingOrder);
+    }
+
+    async function finalizeOrder(order) {
+      let savedOrder = order;
+      let backendSaved = false;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/orders`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(order)
+        });
+        if (res.ok) {
+          savedOrder = await res.json();
+          knownOrderIds.add(savedOrder.id);
+          backendSaved = true;
+          setBackendBadge(true);
+        } else {
+          throw new Error('HTTP ' + res.status);
+        }
+      } catch (err) {
+        console.warn('Backend tidak terjangkau saat menyimpan pesanan:', err);
+        setBackendBadge(false);
+      }
+
+      lastCompletedOrder = savedOrder;
+
+      document.getElementById('waProofSubtitle').textContent = backendSaved
+        ? (savedOrder.method === 'QRIS'
+            ? 'Pembayaran QRIS dicatat di server. Klik tombol di bawah untuk mengirim bukti pesanan ke WA kasir.'
+            : 'Pesanan bayar di kasir dicatat di server. Klik tombol di bawah untuk mengirim bukti pesanan ke WA kasir.')
+        : 'Server backend sedang tidak terhubung, tetapi bukti pesanan tetap bisa langsung dikirim ke WA kasir.';
+      document.getElementById('waOrderId').textContent = `#${savedOrder.id}`;
+      document.getElementById('waTableCustomer').textContent = `Meja ${savedOrder.table} (${savedOrder.customer})`;
+      document.getElementById('waOrderTotal').textContent = formatRupiah(savedOrder.total);
+
+      cart = [];
+      updateFloatingCart();
+      if (backendSaved) {
+        await syncOrdersFromBackend();
+      }
+      showModal('waProofModal');
+      lucide.createIcons();
+    }
+
+    function sendOrderToWhatsApp() {
+      if (!lastCompletedOrder) return;
+      const o = lastCompletedOrder;
+      const lines = o.items.map((i) => `- ${i.qty}x ${i.name}${i.variant ? ` (${i.variant})` : ''} = ${formatRupiah(i.price * i.qty)}`).join('%0A');
+      const text = `*BUKTI PESANAN MAMPIR KASBLANK*%0AOrder: *%23${o.id}*%0AMeja: *${o.table}* (${o.customer})%0AMetode: ${o.method}%0A%0A*Item:*%0A${lines}%0A%0A*Total: ${formatRupiah(o.total)}*`;
+      window.open(`https://wa.me/${CASHIER_WHATSAPP}?text=${text}`, '_blank');
+    }
+
+    // ==================== KASIR, STOK & QR MEJA ====================
+    async function toggleMode() {
+      if (!isCashierMode) {
+        const inputPin = prompt('Masukkan PIN Kasir:');
+        if (inputPin !== CASHIER_PIN) {
+          alert('PIN kasir salah!');
+          return;
+        }
+      }
+
+      isCashierMode = !isCashierMode;
+      const btn = document.getElementById('modeToggleBtn');
+      const custView = document.getElementById('customerView');
+      const cashView = document.getElementById('cashierView');
+      const banner = document.getElementById('tableBanner');
+
+      if (isCashierMode) {
+        custView.classList.add('hidden');
+        banner.classList.add('hidden');
+        cashView.classList.remove('hidden');
+        btn.innerHTML = `<i data-lucide="smartphone" class="w-3.5 h-3.5"></i><span>Mode Pelanggan</span>`;
+        await syncOrdersFromBackend();
+        await syncMenuFromBackend();
+        updateVoiceButtonUI();
+      } else {
+        cashView.classList.add('hidden');
+        custView.classList.remove('hidden');
+        banner.classList.remove('hidden');
+        btn.innerHTML = `<i data-lucide="lock" class="w-3.5 h-3.5"></i><span>Mode Kasir</span>`;
+        await syncMenuFromBackend();
+      }
+      updateFloatingCart();
+      lucide.createIcons();
+    }
+
+    function switchCashierTab(tab) {
+      const ordersList = document.getElementById('cashierOrdersList');
+      const stockList = document.getElementById('cashierStockList');
+      const btnOrders = document.getElementById('tabOrdersBtn');
+      const btnStock = document.getElementById('tabStockBtn');
+
+      if (tab === 'orders') {
+        ordersList.classList.remove('hidden');
+        stockList.classList.add('hidden');
+        btnOrders.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-stone-900 text-white';
+        btnStock.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-stone-200 text-stone-700';
+      } else {
+        ordersList.classList.add('hidden');
+        stockList.classList.remove('hidden');
+        btnStock.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-stone-900 text-white';
+        btnOrders.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-stone-200 text-stone-700';
+        renderStockManager();
+      }
+    }
+
+    function updateCashierDashboard() {
+      const active = orders.filter((o) => o.status !== 'SELESAI');
+      const verified = orders.filter((o) => o.status === 'LUNAS' || o.status === 'SELESAI');
+      const revenue = verified.reduce((s, o) => s + Number(o.total || 0), 0);
+
+      document.getElementById('statActiveOrders').textContent = active.length;
+      document.getElementById('statPaidOrders').textContent = verified.length;
+      document.getElementById('statRevenue').textContent = formatRupiah(revenue);
+
+      const list = document.getElementById('cashierOrdersList');
+      if (!orders.length) {
+        list.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-stone-200 text-xs text-stone-500">Belum ada pesanan masuk.</div>`;
+        return;
+      }
+
+      list.innerHTML = orders.map((o) => `
+        <div class="bg-white rounded-2xl p-4 border border-stone-200">
+          <div class="flex justify-between items-start mb-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="bg-stone-900 text-amber-400 text-xs font-extrabold px-2.5 py-0.5 rounded-lg">Meja ${o.table}</span>
+                <span class="font-bold text-sm">${o.customer}</span>
+              </div>
+              <p class="text-[11px] text-stone-400 mt-1">#${o.id} • ${o.createdAt} • ${o.method}</p>
+            </div>
+            <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full ${
+              o.status === 'LUNAS' ? 'bg-emerald-100 text-emerald-700' :
+              o.status === 'SELESAI' ? 'bg-stone-200 text-stone-600' : 'bg-amber-100 text-amber-800'
+            }">${String(o.status || '').replaceAll('_', ' ')}</span>
+          </div>
+          <div class="bg-stone-50 rounded-xl p-2.5 text-xs space-y-1 my-2.5">
+            ${(o.items || []).map((i) => `<div class="flex justify-between"><span><b>${i.qty}x</b> ${i.name} ${i.variant ? `(${i.variant})` : ''}</span><span>${formatRupiah(i.price * i.qty)}</span></div>`).join('')}
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-sm">Total: ${formatRupiah(o.total)}</span>
+            <div class="flex gap-2">
+              ${(o.status === 'MENUNGGU_KONFIRMASI_QRIS' || o.status === 'BAYAR_DI_KASIR') ? `
+                <button onclick="markOrderStatus('${o.id}', 'LUNAS')" class="bg-emerald-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+                  Konfirmasi Lunas
+                </button>` : ''}
+              ${o.status === 'LUNAS' ? `
+                <button onclick="markOrderStatus('${o.id}', 'SELESAI')" class="bg-stone-900 text-amber-400 text-xs font-bold px-3 py-1.5 rounded-lg">
+                  Selesai
+                </button>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function markOrderStatus(orderId, status) {
+      const target = orders.find((o) => o.id === orderId);
+      if (!target) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/orders/${orderId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        target.status = status;
+        setBackendBadge(true);
+        if (status === 'LUNAS') {
+          speakPaymentNotification(target, 'Pembayaran terverifikasi lunas');
+        }
+        updateCashierDashboard();
+      } catch (err) {
+        console.error('Gagal memperbarui status pesanan:', err);
+        setBackendBadge(false);
+        alert('Gagal memperbarui status ke server backend.');
+      }
+    }
+
+    function renderStockManager() {
+      document.getElementById('cashierStockList').innerHTML = menuItems.map((item, idx) => `
+        <div class="bg-white rounded-xl p-3 border border-stone-200 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold">${item.name}</p>
+            <p class="text-[11px] text-stone-400">${item.category} • ${formatRupiah(item.price)}</p>
+          </div>
+          <button onclick="toggleMenuStock(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-bold ${
+            item.available ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+          }">${item.available ? 'Tersedia' : 'Stok Habis'}</button>
+        </div>
+      `).join('');
+    }
+
+    async function toggleMenuStock(idx) {
+      const item = menuItems[idx];
+      if (!item) return;
+      const nextAvailable = !item.available;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/menu/${item.id}/stock`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ available: nextAvailable })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        item.available = nextAvailable;
+        setBackendBadge(true);
+        renderStockManager();
+        renderMenu();
+      } catch (err) {
+        console.error('Gagal memperbarui stok:', err);
+        setBackendBadge(false);
+        alert('Gagal mengubah stok di server backend.');
+      }
+    }
+
+    function openQrGeneratorModal() {
+      showModal('qrGenModal');
+      generateTableQrPreview();
+    }
+
+    function generateTableQrPreview() {
+      const tableNum = document.getElementById('qrTableSelect').value;
+      document.getElementById('qrStickerTitle').textContent = `MEJA ${tableNum}`;
+      const baseUrl = window.location.href.split('?')[0];
+      const box = document.getElementById('tableQrCanvas');
+      box.innerHTML = '';
+      new QRCode(box, { text: `${baseUrl}?meja=${tableNum}`, width: 150, height: 150 });
+    }
+
+    function downloadTableQr() {
+      const tableNum = document.getElementById('qrTableSelect').value;
+      const img = document.querySelector('#tableQrCanvas img');
+      if (!img) return;
+      const a = document.createElement('a');
+      a.href = img.src;
+      a.download = `QR-Meja-${tableNum}-MampirKasblank.png`;
+      a.click();
+    }
+
+    function simulateScanSelectedTable() {
+      currentTable = document.getElementById('qrTableSelect').value;
+      isTableLockedByQr = true;
+      closeModal('qrGenModal');
+      if (isCashierMode) toggleMode();
+      document.getElementById('changeTableBtn').classList.add('hidden');
+      document.getElementById('modeToggleBtn').classList.add('hidden');
+      document.getElementById('tableLabelText').textContent = `Meja ${currentTable} (Terkunci via QR)`;
+      updateTableDisplay();
+    }
+
+    function renderTableGrid() {
+      document.getElementById('tableGridButtons').innerHTML = Array.from({ length: 12 }, (_, i) => {
+        const num = String(i + 1).padStart(2, '0');
+        return `<button onclick="selectTableManual('${num}')" class="py-2.5 rounded-xl font-bold text-xs border border-stone-200 hover:bg-amber-500">${num}</button>`;
+      }).join('');
+    }
+
+    function openTableSelector() {
+      if (!isTableLockedByQr) showModal('tableSelectModal');
+    }
+
+    function selectTableManual(num) {
+      currentTable = num;
+      updateTableDisplay();
+      closeModal('tableSelectModal');
+    }
+
+    function showModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+  </script>
+</body>
+</html>
